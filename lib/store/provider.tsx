@@ -50,7 +50,11 @@ function AssistantHydrator() {
       const saved = window.sessionStorage.getItem(ASSISTANT_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved) as AssistantState;
-        if (Array.isArray(parsed.messages)) dispatch(hydrateAssistant({ messages: parsed.messages.slice(-40), pending: parsed.pending ?? null }));
+        if (Array.isArray(parsed.messages)) dispatch(hydrateAssistant({
+          messages: parsed.messages.slice(-40),
+          pending: parsed.pending ?? null,
+          mode: parsed.mode === 'general' ? 'general' : 'portfolio'
+        }));
       }
     } catch {}
     setHydrated(true);

@@ -230,7 +230,24 @@ if (!res.ok) {
                     exit={{ opacity: 0, x: -24 }}
                     transition={{ duration: 0.35 }}
                   >
-                    <div className="avatar">NKS</div>
+                    <div className="avatar">
+                      {profile.avatar_url ? (
+                        <img
+                          className="hero-profile-picture"
+                          src={profile.avatar_url}
+                          alt={`${profile.full_name} profile`}
+                        />
+                      ) : (
+                        <span>
+                          {profile.full_name
+                            .split(" ")
+                            .map((part) => part[0])
+                            .join("")
+                            .slice(0, 2)
+                            .toUpperCase()}
+                        </span>
+                      )}
+                    </div>
                     <p className="mini-label">
                       {heroSlides[heroSlide].eyebrow}
                     </p>

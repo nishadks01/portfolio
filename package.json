@@ -15,8 +15,10 @@
     "@types/nodemailer": "7.0.6",
     "framer-motion": "latest",
     "lucide-react": "latest",
+    "mammoth": "^1.13.0",
     "next": "latest",
     "nodemailer": "7.0.6",
+    "pdf-parse": "^1.1.1",
     "react": "latest",
     "react-dom": "latest",
     "react-redux": "^9.3.0",
@@ -24,6 +26,7 @@
   },
   "devDependencies": {
     "@types/node": "latest",
+    "@types/pdf-parse": "^1.1.5",
     "@types/react": "latest",
     "@types/react-dom": "latest",
     "eslint": "latest",
