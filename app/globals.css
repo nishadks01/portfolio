@@ -300,6 +300,11 @@ h1 { font-size: clamp(3.7rem, 8vw, 7rem); line-height: .93; max-width: 780px; ma
 @keyframes loader-shimmer { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
 @media (max-width: 600px) { .jobs-toolbar, .job-card-top { display: block; } .jobs-toolbar .btn { margin-top: 12px; } .job-score { margin-top: 12px; width: fit-content; } }
 .wallpaper-thumb { width: 72px; height: 46px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.06); }
+.certificate-card { display: grid; gap: 12px; color: inherit; text-decoration: none; transition: transform .2s ease, border-color .2s ease; }
+.certificate-card:hover { transform: translateY(-3px); border-color: var(--accent); }
+.certificate-card > svg { color: var(--accent-2); }
+.certificate-card h3 { margin: 0; }
+.certificate-card span { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: .8rem; }
 .selected-tool-button { color: var(--text); border-color: rgba(121, 140, 255, .75); background: rgba(93, 109, 255, .18); }
 .danger { color: #ff9f9f; }
 .assistant-shell { display: grid; gap: 16px; }

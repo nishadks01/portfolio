@@ -8,7 +8,7 @@ import { setSessionUser } from '@/lib/store/auth-slice';
 import { clearAssistantHistory } from '@/lib/store/assistant-slice';
 import { AdminAssistant } from './admin-assistant';
 import { AdminProfileMenu } from '../portfolio/admin-profile-menu';
-import type { ApplicationStatus, CandidateResume, ContactMessage, Education, Experience, JobApplication, JobOpportunity, PortfolioData, Project, ProjectVideo, Skill, Tool, ToolFeature, Wallpaper } from '@/lib/types';
+import type { ApplicationStatus, CandidateResume, Certificate, ContactMessage, Education, Experience, JobApplication, JobOpportunity, PortfolioData, Project, ProjectVideo, Skill, Tool, ToolFeature, Wallpaper } from '@/lib/types';
 
 type EditableKey = 'skills' | 'experiences' | 'projects' | 'education';
 type ApplicationDraft = { recipient: string; subject: string; coverLetter: string; attachmentName: string; originalMimeType: string; sourceUrl: string; recipientDiscovered: boolean; jobId: string };
@@ -93,6 +93,11 @@ export function AdminDashboard() {
   const [wallpaperStatus, setWallpaperStatus] = useState('');
   const [wallpaperUploading, setWallpaperUploading] = useState(false);
   const [wallpaperProgress, setWallpaperProgress] = useState(0);
+  const [certificateFile, setCertificateFile] = useState<File | null>(null);
+  const [certificateTitle, setCertificateTitle] = useState('');
+  const [certificateStatus, setCertificateStatus] = useState('');
+  const [certificateUploading, setCertificateUploading] = useState(false);
+  const [certificateProgress, setCertificateProgress] = useState(0);
   const [profileFile, setProfileFile] = useState<File | null>(null);
   const [profileStatus, setProfileStatus] = useState('');
   const [profileUploading, setProfileUploading] = useState(false);
@@ -508,6 +513,65 @@ export function AdminDashboard() {
     if (input) input.value = '';
   }
 
+  function updateCertificate(index: number, patch: Partial<Certificate>) {
+    if (!data) return;
+    setData({ ...data, certificates: data.certificates.map((certificate, i) => i === index ? { ...certificate, ...patch } : certificate) });
+  }
+
+  async function uploadCertificate() {
+    const allowedTypes = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'];
+    if (!data || !certificateFile || !certificateTitle.trim()) { setCertificateStatus('Choose a certificate file and enter its title first.'); return; }
+    if (!allowedTypes.includes(certificateFile.type)) { setCertificateStatus('Choose a PDF, PNG, JPG, or WebP certificate file.'); return; }
+    if (certificateFile.size > 25 * 1024 * 1024) { setCertificateStatus('Certificate files must be 25 MB or smaller.'); return; }
+
+    setCertificateUploading(true);
+    setCertificateProgress(0);
+    setCertificateStatus('Uploading certificate… 0%');
+    const supabase = createClient();
+    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError || !session?.access_token) {
+      setCertificateStatus(sessionError?.message ?? 'Your admin session has expired. Sign in again.');
+      setCertificateUploading(false);
+      return;
+    }
+
+    const safeName = certificateFile.name.toLowerCase().replace(/[^a-z0-9._-]+/g, '-');
+    const storagePath = `${crypto.randomUUID()}-${safeName}`;
+    try {
+      await uploadStorageFile('certificates', certificateFile, storagePath, session.access_token, percentage => {
+        setCertificateProgress(percentage);
+        setCertificateStatus(`Uploading certificate… ${percentage}%`);
+      });
+    } catch (error) {
+      setCertificateStatus(error instanceof Error ? error.message : 'Certificate upload failed.');
+      setCertificateUploading(false);
+      return;
+    }
+
+    const { data: publicUrl } = supabase.storage.from('certificates').getPublicUrl(storagePath);
+    const response = await fetch('/api/admin/certificates', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: certificateTitle.trim(), storage_path: storagePath, public_url: publicUrl.publicUrl, sort_order: data.certificates.length })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      await supabase.storage.from('certificates').remove([storagePath]);
+      setCertificateStatus(result.error ?? 'Could not save certificate details.');
+      setCertificateUploading(false);
+      return;
+    }
+
+    const certificate = result as Certificate;
+    setData({ ...data, certificates: [...data.certificates, certificate] });
+    setCertificateFile(null);
+    setCertificateTitle('');
+    setCertificateStatus('Certificate uploaded and saved. Enable it and click Save changes to publish it.');
+    setCertificateUploading(false);
+    const input = document.getElementById('certificate-file') as HTMLInputElement | null;
+    if (input) input.value = '';
+  }
+
   async function uploadProfilePicture() {
     if (!data || !profileFile) { setProfileStatus('Choose a profile picture first.'); return; }
     if (!data.profile.id) { setProfileStatus('The profile record has no database ID. Run the Supabase schema and seed, then reload.'); return; }
@@ -569,6 +633,13 @@ export function AdminDashboard() {
     setData(prev => prev ? { ...prev, wallpapers: prev.wallpapers.filter(item => item.id !== wallpaper.id) } : prev);
   }
 
+  async function deleteCertificate(certificate: Certificate) {
+    if (!certificate.id || !window.confirm(`Delete “${certificate.title}”?`)) return;
+    const response = await fetch(`/api/admin/certificates/${certificate.id}`, { method: 'DELETE' });
+    if (!response.ok) { const result = await response.json(); setCertificateStatus(result.error ?? 'Could not delete certificate.'); return; }
+    setData(prev => prev ? { ...prev, certificates: prev.certificates.filter(item => item.id !== certificate.id) } : prev);
+  }
+
   const companySuggestions = companyOptions;
   const filteredJobs = jobs.filter(job => {
     const modeMatches = jobModeFilter === 'all' || job.work_mode === jobModeFilter;
@@ -592,7 +663,7 @@ export function AdminDashboard() {
     <div className="container">
       <div className="admin-top"><div><a className="brand" href="/">N<span>.</span></a><div className="mini-label" style={{ marginTop: 8 }}>Content workspace</div></div><div style={{ display: 'flex', gap: 10, alignItems: 'center' }}><a className="btn" href="/">View site</a><AdminProfileMenu avatarUrl={data.profile.avatar_url} onSignOut={logout} /></div></div>
       <div className="admin-layout">
-        <aside className="glass-card admin-sidebar">{['assistant', 'overview', 'profile', 'skills', 'experience', 'projects', 'videos', 'tools', 'jobs', 'applications', 'wallpapers', 'education', 'messages'].map(item => <button key={item} className={`admin-tab ${tab === item ? 'active' : ''}`} onClick={() => setTab(item)}>{item[0].toUpperCase() + item.slice(1)}{item === 'messages' && messages.some(m => !m.is_read) ? ' •' : ''}</button>)}</aside>
+        <aside className="glass-card admin-sidebar">{['assistant', 'overview', 'profile', 'skills', 'experience', 'projects', 'videos', 'tools', 'jobs', 'applications', 'wallpapers', 'certificates', 'education', 'messages'].map(item => <button key={item} className={`admin-tab ${tab === item ? 'active' : ''}`} onClick={() => setTab(item)}>{item[0].toUpperCase() + item.slice(1)}{item === 'messages' && messages.some(m => !m.is_read) ? ' •' : ''}</button>)}</aside>
         <section className="glass-card admin-content">
           <div className="admin-toolbar"><div><h1>{tab[0].toUpperCase() + tab.slice(1)}</h1><p className="muted">Manage the content that powers your public site.</p></div>{tab !== 'messages' && tab !== 'assistant' && tab !== 'jobs' && tab !== 'applications' && <button className="btn btn-primary" onClick={save}>Save changes</button>}{status && <span className="form-status">{status}</span>}</div>
 
@@ -616,6 +687,45 @@ export function AdminDashboard() {
           {tab === 'applications' && <div className="admin-list applications-workspace"><div className="applications-toolbar"><div><div className="eyebrow">Application pipeline</div><p className="muted">Track every application from sending through replies, selection, rejection, and interviews.</p></div><div className="applications-toolbar-actions"><button className="btn" type="button" onClick={refreshApplications} disabled={applicationsLoading || applicationsSyncing}>{applicationsLoading ? 'Refreshing…' : 'Refresh'}</button><button className="btn btn-primary" type="button" onClick={syncApplicationReplies} disabled={applicationsSyncing || applicationsLoading}>{applicationsSyncing ? 'Checking Gmail…' : 'Sync replies from Gmail'}</button></div></div>{applicationsStatus && <div className={`job-sync-status ${applicationsStatus.includes('failed') || applicationsStatus.includes('not configured') ? 'job-sync-status-error' : ''}`}><div className="job-sync-status-line">{applicationsSyncing && <LoaderCircle className="job-loader" size={17} />}<span>{applicationsStatus}</span></div></div>}{applicationsLoading ? <div className="job-list-loader"><LoaderCircle className="job-loader" size={22} /><span>Loading application pipeline…</span></div> : applications.length === 0 ? <div className="glass-card card empty-pipeline"><h3>No applications tracked yet</h3><p className="muted">Applications appear here after an application email is sent successfully from the Jobs tab.</p></div> : <div className="application-pipeline">{applicationStages.map(stage => { const stageApplications = applications.filter(application => application.status === stage.key); return <section className={`application-column application-column-${stage.tone}`} key={stage.key}><div className="application-column-header"><div><span className="application-column-kicker">{stage.label}</span><strong>{stageApplications.length}</strong></div><span className="application-column-dot" /></div><div className="application-column-cards">{stageApplications.map(application => <article className="application-card glass-card" key={application.id}><div className="application-card-heading"><div><strong>{application.job?.title ?? 'Untitled role'}</strong><span>{application.job?.company ?? 'Unknown company'}</span></div><span className="application-status-pill">{applicationStatusLabel(application.status)}</span></div><div className="application-card-meta"><span>Sent {new Date(application.sent_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</span><span>{application.recipient}</span></div>{application.reply_count > 0 && <div className="application-reply-preview"><strong>{application.reply_count} {application.reply_count === 1 ? 'reply' : 'replies'} detected</strong><span>{application.latest_reply_from ?? 'Gmail reply'}{application.latest_reply_at ? ` · ${new Date(application.latest_reply_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}` : ''}</span>{application.latest_reply_snippet && <p>{application.latest_reply_snippet}</p>}</div>}<div className="application-card-actions"><select value={application.status} onChange={event => updateApplicationStatus(application, event.target.value as ApplicationStatus)} aria-label={`Update status for ${application.job?.title ?? 'application'}`}>{applicationStages.map(option => <option key={option.key} value={option.key}>{option.label}</option>)}</select>{application.job?.canonical_url && <a className="btn" href={application.job.canonical_url} target="_blank" rel="noreferrer">View job</a>}</div></article>)}</div></section>; })}</div>}</div>}
 
           {tab === 'wallpapers' && <div className="admin-list"><div className="glass-card card"><div className="admin-form"><div className="field"><label htmlFor="wallpaper-name">Wallpaper name</label><input id="wallpaper-name" value={wallpaperName} onChange={e => setWallpaperName(e.target.value)} placeholder="Aurora mountain" /></div><div className="field"><label htmlFor="wallpaper-file">Wallpaper image</label><input id="wallpaper-file" type="file" accept="image/png,image/jpeg,image/webp,image/avif" onChange={e => setWallpaperFile(e.target.files?.[0] ?? null)} /></div><p className="mini-label">JPG, PNG, WebP, or AVIF · maximum 50 MB</p>{wallpaperStatus && <p className={wallpaperStatus === 'Wallpaper uploaded. Click Save changes to publish it.' ? 'form-status' : 'error'}>{wallpaperStatus}</p>}{wallpaperUploading && <div className="upload-progress" aria-label={`Wallpaper upload progress ${wallpaperProgress}%`}><span style={{ width: `${wallpaperProgress}%` }} /></div>}<button className="btn btn-primary" type="button" onClick={uploadWallpaper} disabled={wallpaperUploading}>{wallpaperUploading ? `Uploading… ${wallpaperProgress}%` : 'Upload wallpaper'}</button></div></div>{data.wallpapers.length === 0 && <p className="muted">No wallpapers uploaded yet.</p>}{data.wallpapers.map((wallpaper: Wallpaper, i) => <div className="admin-list-item" key={wallpaper.id ?? i}><div style={{ display: 'flex', gap: 14, alignItems: 'center' }}><img className="wallpaper-thumb" src={wallpaper.public_url} alt="" /><div><strong>{wallpaper.name}</strong><p>{wallpaper.active ? 'Active background' : 'Available background'}</p></div></div><div style={{ display: 'flex', gap: 8 }}><label className="pill"><input type="checkbox" checked={wallpaper.active} onChange={e => updateWallpaper(i, { active: e.target.checked })} /> Active</label><button className="btn danger" type="button" onClick={() => deleteWallpaper(wallpaper)}>Delete</button></div></div>)}</div>}
+
+          {tab === 'certificates' && (
+            <div className="admin-list">
+              <div className="glass-card card">
+                <div className="admin-form">
+                  <div className="field">
+                    <label htmlFor="certificate-title">Certificate title</label>
+                    <input id="certificate-title" value={certificateTitle} onChange={e => setCertificateTitle(e.target.value)} placeholder="Cloud certification" />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="certificate-file">Certificate file</label>
+                    <input id="certificate-file" type="file" accept=".pdf,application/pdf,image/png,image/jpeg,image/webp" onChange={e => setCertificateFile(e.target.files?.[0] ?? null)} />
+                  </div>
+                  <p className="mini-label">PDF, JPG, PNG, or WebP · maximum 25 MB. New certificates are hidden until enabled and saved.</p>
+                  {certificateStatus && <p className={certificateStatus.startsWith('Certificate uploaded') ? 'form-status' : 'error'}>{certificateStatus}</p>}
+                  {certificateUploading && <div className="upload-progress" aria-label={`Certificate upload progress ${certificateProgress}%`}><span style={{ width: `${certificateProgress}%` }} /></div>}
+                  <button className="btn btn-primary" type="button" onClick={uploadCertificate} disabled={certificateUploading}>
+                    {certificateUploading ? `Uploading… ${certificateProgress}%` : 'Upload certificate'}
+                  </button>
+                </div>
+              </div>
+              {data.certificates.length === 0 && <p className="muted">No certificates uploaded yet.</p>}
+              {data.certificates.map((certificate: Certificate, i) => (
+                <div className="admin-list-item" key={certificate.id ?? i}>
+                  <div>
+                    <strong>{certificate.title}</strong>
+                    <p>{certificate.active ? 'Visible on homepage' : 'Hidden from homepage'}</p>
+                    <a href={certificate.public_url} target="_blank" rel="noreferrer">View certificate</a>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    <label className="pill">
+                      <input type="checkbox" checked={certificate.active} onChange={e => updateCertificate(i, { active: e.target.checked })} /> Show on homepage
+                    </label>
+                    <button className="btn danger" type="button" onClick={() => deleteCertificate(certificate)}>Delete</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
 
           {tab === 'education' && <div className="admin-list">{data.education.map((item: Education, i) => <div className="glass-card card" key={item.id ?? i}><div className="admin-form"><div className="row"><div className="field"><label>Degree</label><input value={item.degree} onChange={e => updateRow('education', i, { degree: e.target.value })} /></div><div className="field"><label>Institution</label><input value={item.institution} onChange={e => updateRow('education', i, { institution: e.target.value })} /></div></div><div className="field"><label>Year</label><input value={item.year} onChange={e => updateRow('education', i, { year: e.target.value })} /></div></div></div>)}<button className="btn" onClick={() => addRow('education')}>+ Add education</button></div>}
 

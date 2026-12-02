@@ -15,6 +15,7 @@ create table if not exists public.project_videos (id uuid primary key default ge
 create table if not exists public.tools (id uuid primary key default gen_random_uuid(), name text not null, slug text not null unique, description text not null default '', icon text not null default '◈', website_url text, active boolean not null default true, sort_order integer not null default 0, created_at timestamptz not null default now());
 create table if not exists public.tool_features (id uuid primary key default gen_random_uuid(), tool_id uuid not null references public.tools(id) on delete cascade, title text not null, summary text not null, details text, version text, release_date date, source_url text, sort_order integer not null default 0, created_at timestamptz not null default now());
 create table if not exists public.wallpapers (id uuid primary key default gen_random_uuid(), name text not null, storage_path text not null, public_url text not null, active boolean not null default false, sort_order integer not null default 0, created_at timestamptz not null default now());
+create table if not exists public.certificates (id uuid primary key default gen_random_uuid(), title text not null, storage_path text not null unique, public_url text not null, active boolean not null default false, sort_order integer not null default 0, created_at timestamptz not null default now());
 create table if not exists public.contact_messages (id uuid primary key default gen_random_uuid(), name text not null, email text not null, message text not null, is_read boolean not null default false, created_at timestamptz not null default now());
 create table if not exists public.job_opportunities (
   id uuid primary key default gen_random_uuid(),
@@ -70,7 +71,7 @@ create table if not exists public.candidate_resumes (
   uploaded_at timestamptz not null default now()
 );
 
-alter table public.profiles enable row level security; alter table public.admins enable row level security; alter table public.job_applications enable row level security; alter table public.candidate_resumes enable row level security; alter table public.skills enable row level security; alter table public.experiences enable row level security; alter table public.projects enable row level security; alter table public.education enable row level security; alter table public.project_videos enable row level security; alter table public.tools enable row level security; alter table public.tool_features enable row level security; alter table public.wallpapers enable row level security; alter table public.contact_messages enable row level security; alter table public.job_opportunities enable row level security;
+alter table public.profiles enable row level security; alter table public.admins enable row level security; alter table public.job_applications enable row level security; alter table public.candidate_resumes enable row level security; alter table public.skills enable row level security; alter table public.experiences enable row level security; alter table public.projects enable row level security; alter table public.education enable row level security; alter table public.project_videos enable row level security; alter table public.tools enable row level security; alter table public.tool_features enable row level security; alter table public.wallpapers enable row level security; alter table public.certificates enable row level security; alter table public.contact_messages enable row level security; alter table public.job_opportunities enable row level security;
 
 create policy "public can read profile" on public.profiles for select using (true);
 create policy "public can read skills" on public.skills for select using (true);
@@ -93,6 +94,10 @@ drop policy if exists "public can read active wallpapers" on public.wallpapers;
 drop policy if exists "admins manage wallpapers" on public.wallpapers;
 create policy "public can read active wallpapers" on public.wallpapers for select using (active = true);
 create policy "admins manage wallpapers" on public.wallpapers for all using (exists (select 1 from public.admins where user_id = auth.uid())) with check (exists (select 1 from public.admins where user_id = auth.uid()));
+drop policy if exists "public can read active certificates" on public.certificates;
+drop policy if exists "admins manage certificates" on public.certificates;
+create policy "public can read active certificates" on public.certificates for select using (active = true or exists (select 1 from public.admins where user_id = auth.uid()));
+create policy "admins manage certificates" on public.certificates for all using (exists (select 1 from public.admins where user_id = auth.uid())) with check (exists (select 1 from public.admins where user_id = auth.uid()));
 create policy "public can submit messages" on public.contact_messages for insert with check (true);
 create policy "admins can read themselves" on public.admins for select using (user_id = auth.uid());
 drop policy if exists "admins manage job applications" on public.job_applications;
@@ -147,6 +152,19 @@ create policy "public can read wallpaper files" on storage.objects for select us
 create policy "admins can upload wallpaper files" on storage.objects for insert with check (bucket_id = 'wallpapers' and exists (select 1 from public.admins where user_id = auth.uid()));
 create policy "admins can update wallpaper files" on storage.objects for update using (bucket_id = 'wallpapers' and exists (select 1 from public.admins where user_id = auth.uid()));
 create policy "admins can delete wallpaper files" on storage.objects for delete using (bucket_id = 'wallpapers' and exists (select 1 from public.admins where user_id = auth.uid()));
+
+insert into storage.buckets (id, name, public)
+values ('certificates', 'certificates', true)
+on conflict (id) do update set public = true;
+
+drop policy if exists "public can read certificate files" on storage.objects;
+drop policy if exists "admins can upload certificate files" on storage.objects;
+drop policy if exists "admins can update certificate files" on storage.objects;
+drop policy if exists "admins can delete certificate files" on storage.objects;
+create policy "public can read certificate files" on storage.objects for select using (bucket_id = 'certificates');
+create policy "admins can upload certificate files" on storage.objects for insert with check (bucket_id = 'certificates' and exists (select 1 from public.admins where user_id = auth.uid()));
+create policy "admins can update certificate files" on storage.objects for update using (bucket_id = 'certificates' and exists (select 1 from public.admins where user_id = auth.uid()));
+create policy "admins can delete certificate files" on storage.objects for delete using (bucket_id = 'certificates' and exists (select 1 from public.admins where user_id = auth.uid()));
 
 insert into storage.buckets (id, name, public)
 values ('profile-pictures', 'profile-pictures', true)

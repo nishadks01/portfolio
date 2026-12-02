@@ -9,7 +9,10 @@ const space = Space_Grotesk({ subsets: ['latin'], variable: '--font-space' });
 
 export const metadata: Metadata = {
   title: 'Nishad K S — Senior Full-stack Engineer',
-  description: 'Portfolio of Nishad K S, a senior full-stack engineer focused on React, Next.js, and Node.js.'
+  description: 'Portfolio of Nishad K S, a senior full-stack engineer focused on React, Next.js, and Node.js.',
+  icons: {
+    icon: '/icon.svg'
+  }
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

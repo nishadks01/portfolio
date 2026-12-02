@@ -3,7 +3,7 @@ import type { PortfolioData } from '@/lib/types';
 
 export async function getPortfolioData(): Promise<PortfolioData> {
   const supabase = await createClient();
-  const [profile, skills, experiences, projects, education, projectVideos, tools, toolFeatures, wallpapers] = await Promise.all([
+  const [profile, skills, experiences, projects, education, projectVideos, tools, toolFeatures, wallpapers, certificates] = await Promise.all([
     supabase.from('profiles').select('*').limit(1).single(),
     supabase.from('skills').select('*').order('sort_order'),
     supabase.from('experiences').select('*').order('sort_order'),
@@ -12,9 +12,11 @@ export async function getPortfolioData(): Promise<PortfolioData> {
     supabase.from('project_videos').select('*').order('sort_order'),
     supabase.from('tools').select('*').order('sort_order'),
     supabase.from('tool_features').select('*').order('release_date', { ascending: false }).order('sort_order'),
-    supabase.from('wallpapers').select('*').order('sort_order')
+    supabase.from('wallpapers').select('*').order('sort_order'),
+    supabase.from('certificates').select('*').order('sort_order')
   ]);
   if (profile.error) throw new Error(profile.error.message);
+  if (certificates.error) throw new Error(certificates.error.message);
   return {
     profile: profile.data,
     skills: skills.data ?? [],
@@ -24,6 +26,7 @@ export async function getPortfolioData(): Promise<PortfolioData> {
     projectVideos: projectVideos.data ?? [],
     tools: tools.data ?? [],
     toolFeatures: toolFeatures.data ?? [],
-    wallpapers: wallpapers.data ?? []
+    wallpapers: wallpapers.data ?? [],
+    certificates: certificates.data ?? []
   };
 }

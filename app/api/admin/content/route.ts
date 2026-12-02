@@ -18,7 +18,7 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: detail }, { status: 401 });
   }
   const body = await request.json();
-  const { profile, skills, experiences, projects, education, tools, toolFeatures, wallpapers } = body;
+  const { profile, skills, experiences, projects, education, tools, toolFeatures, wallpapers, certificates } = body;
   const updates = [
     supabase.from('profiles').update(profile).eq('id', profile.id),
     supabase.from('skills').upsert(skills),
@@ -27,7 +27,8 @@ export async function PUT(request: Request) {
     supabase.from('education').upsert(education),
     supabase.from('tools').upsert(tools ?? []),
     supabase.from('tool_features').upsert(toolFeatures ?? []),
-    supabase.from('wallpapers').upsert(wallpapers ?? [])
+    supabase.from('wallpapers').upsert(wallpapers ?? []),
+    supabase.from('certificates').upsert(certificates ?? [])
   ];
   const results = await Promise.all(updates);
   const error = results.find(r => r.error)?.error;

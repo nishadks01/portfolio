@@ -5,6 +5,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowUpRight,
+  Award,
   Check,
   Mail,
   Phone,
@@ -416,6 +417,34 @@ if (!res.ok) {
             ))}
           </div>
         </section>
+
+        {data.certificates.some((certificate) => certificate.active) && (
+          <section id="certificates" className="section">
+            <div className="section-heading">
+              <h2>Certificates</h2>
+              <p>Selected credentials and certifications.</p>
+            </div>
+            <div className="grid grid-3">
+              {data.certificates
+                .filter((certificate) => certificate.active)
+                .map((certificate) => (
+                  <a
+                    className="glass-card card certificate-card"
+                    key={certificate.id ?? certificate.title}
+                    href={certificate.public_url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <Award size={22} aria-hidden="true" />
+                    <h3>{certificate.title}</h3>
+                    <span>
+                      View certificate <ExternalLink size={14} />
+                    </span>
+                  </a>
+                ))}
+            </div>
+          </section>
+        )}
 
         <section id="contact" className="section">
           <div className="contact">

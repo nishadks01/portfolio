@@ -23,7 +23,7 @@ The project includes /api/cron/tool-features, which reads official GitHub releas
 
 Set CRON_SECRET in Vercel and the project environment. After fetching, Gemini rewrites the raw release notes into short readable titles, summaries, and details while preserving the official version, date, and more-details URL. If the source or Gemini normalization fails, that tool's existing tool_features rows are left unchanged, so the public /tools page continues to show the last successful data. Set GEMINI_API_KEY in the server environment for this step.
 
-If your database was already configured before the video, wallpaper, or profile-picture features were added, rerun the updated supabase/schema.sql so the tables, avatar_url column, Storage buckets, and policies are created. The Admin → Profile section uploads pictures to the public profile-pictures bucket and saves the URL when you click Save changes.
+If your database was already configured before the video, wallpaper, certificate, or profile-picture features were added, rerun the updated supabase/schema.sql so the tables, avatar_url column, Storage buckets, and policies are created. The Admin → Profile section uploads pictures to the public profile-pictures bucket and saves the URL when you click Save changes. Admin → Certificates uploads PDF, JPG, PNG, and WebP files to the public certificates bucket. New certificates are hidden by default; enable “Show on homepage” and click Save changes to publish them. Only enabled certificate records are returned to public visitors.
 
 3. Create your admin login
 Open Authentication → Users.
